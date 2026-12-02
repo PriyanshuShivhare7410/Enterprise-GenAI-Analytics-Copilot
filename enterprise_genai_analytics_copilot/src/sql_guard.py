@@ -19,10 +19,24 @@ def validate_select(sql: str) -> str:
         raise ValueError("Blocked SQL operation detected.")
     if not re.match(r"^(SELECT|WITH)\b", cleaned, re.IGNORECASE):
         raise ValueError("Only SELECT queries or read-only CTE queries are allowed.")
-    refs = re.findall(r"\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*)", cleaned, re.IGNORECASE)
+
+    # Treat named CTEs as query-local aliases, not physical tables.
+    cte_names = {
+        name.lower()
+        for name in re.findall(
+            r"(?:\bWITH\b(?:\s+RECURSIVE)?|,)\s*([A-Za-z_][A-Za-z0-9_]*)\s+AS\s*\(",
+            cleaned,
+            re.IGNORECASE,
+        )
+    }
+    refs = re.findall(
+        r"\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*)",
+        cleaned,
+        re.IGNORECASE,
+    )
     if not refs:
         raise ValueError("Query must read from an approved dataset table.")
-    bad = {name.lower() for name in refs} - ALLOWED_TABLES
+    bad = {name.lower() for name in refs} - ALLOWED_TABLES - cte_names
     if bad:
         raise ValueError(f"Unapproved table(s): {', '.join(sorted(bad))}")
     if not re.search(r"\bLIMIT\s+\d+\b", cleaned, re.IGNORECASE):
