@@ -15,7 +15,8 @@ CHROMA_PATH = os.getenv("CHROMA_PATH", ".chroma")
 DOCS = [
     "Transaction success rate = successful transactions divided by all transactions multiplied by 100.",
     "Transaction value = sum of transaction amount. Amounts are synthetic INR values.",
-    "SLA breach rate = resolved support tickets with resolution_hours greater than sla_hours divided by resolved tickets multiplied by 100.",
+    "SLA breach rate = resolved support tickets with resolution_hours greater than sla_hours divided by resolved tickets multiplied by 100. A breach means the resolution time exceeded the allowed SLA time.",
+    "SLA compliance rate = resolved support tickets with resolution_hours less than or equal to sla_hours divided by resolved tickets multiplied by 100. Compliance means the ticket was resolved within the allowed SLA time.",
     "Average resolution time = average resolution_hours for resolved tickets.",
     "Absence rate = attendance rows with attendance_status Absent divided by all attendance rows multiplied by 100.",
     "Workforce average hours = average hours_worked across attendance records.",
@@ -57,7 +58,7 @@ def answer(question: str) -> str:
         raise ValueError("Please enter a KPI question.")
 
     db = chromadb.PersistentClient(path=CHROMA_PATH)
-    collection_name = "kpi_glossary_nomic_embed_text_v1"
+    collection_name = "kpi_glossary_nomic_embed_text_v2"
     collection = db.get_or_create_collection(
         name=collection_name,
         metadata={"hnsw:space": "cosine"},
@@ -93,10 +94,15 @@ def answer(question: str) -> str:
                 {
                     "role": "system",
                     "content": (
-                        "Answer the user's question using only the supplied KPI glossary context. "
-                        "Do not invent metrics or claim that a definition is a measured result. "
-                        "If the context is insufficient, say so. Include the relevant source "
-                        "number(s), such as [1] or [2], in your answer."
+                        "You are a precise KPI documentation assistant. Answer only from the supplied "
+                        "retrieved context. Preserve the exact distinction between metrics. "
+                        "For SLA breach rate, a breach occurs when resolution_hours > sla_hours; "
+                        "its formula is breached resolved tickets divided by all resolved tickets, "
+                        "multiplied by 100. Do NOT describe SLA breach rate as tickets resolved "
+                        "within the SLA. That is SLA compliance rate, where resolution_hours <= "
+                        "sla_hours. Do not mix these two definitions. Do not invent measured values. "
+                        "If context is insufficient, say so. Include source numbers such as [1]. "
+                        "Use plain text formulas, not LaTeX or escaped markup."
                     ),
                 },
                 {
@@ -105,7 +111,7 @@ def answer(question: str) -> str:
                 },
             ],
             "stream": False,
-            "options": {"temperature": 0.2},
+            "options": {"temperature": 0},
         },
     )
     text = response.get("message", {}).get("content", "").strip()
