@@ -34,13 +34,13 @@ def format_rag_answer(text: str) -> str:
     cleaned = cleaned.replace(r"\(", "").replace(r"\)", "")
     cleaned = cleaned.replace("$$", "").replace("$", "")
 
+    # Remove a bracketed label around a formula before unwrapping its text.
+    cleaned = re.sub(r"\[\s*(?=\\text\{)", "", cleaned)
+    cleaned = re.sub(r"\]\s*(=)", r"\1", cleaned)
+
     # Convert simple text wrappers before fractions so fraction groups stay readable.
     cleaned = re.sub(r"\\text\{([^{}]*)\}", r"\1", cleaned)
     cleaned = re.sub(r"\\mathrm\{([^{}]*)\}", r"\1", cleaned)
-    cleaned = re.sub(
-        r"\[\s*(?=\\text\{)", "", cleaned
-    )
-    cleaned = re.sub(r"\]\s*(=)", r"\1", cleaned)
 
     # Convert simple, non-nested fractions emitted by the local model.
     cleaned = re.sub(
