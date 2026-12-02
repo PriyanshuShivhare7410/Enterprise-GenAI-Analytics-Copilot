@@ -1,5 +1,6 @@
 """Local RAG assistant using Ollama embeddings, ChromaDB, and a local chat model."""
 import os
+import re
 
 import chromadb
 import requests
@@ -22,6 +23,51 @@ DOCS = [
     "Workforce average hours = average hours_worked across attendance records.",
     "Anomaly flag is a synthetic rule-based label for unusually high transaction amounts or high-value failed transactions; it is not a confirmed fraud label.",
 ]
+
+def format_rag_answer(text: str) -> str:
+    """Convert common simple LaTeX fragments from small local models to readable text."""
+    if not text:
+        return text
+
+    cleaned = re.sub(r"\[/?latex\]", "", text, flags=re.IGNORECASE)
+    cleaned = cleaned.replace(r"\[", "").replace(r"\]", "")
+    cleaned = cleaned.replace(r"\(", "").replace(r"\)", "")
+    cleaned = cleaned.replace("$$", "").replace("$", "")
+
+    # Convert simple text wrappers before fractions so fraction groups stay readable.
+    cleaned = re.sub(r"\\text\{([^{}]*)\}", r"\1", cleaned)
+    cleaned = re.sub(r"\\mathrm\{([^{}]*)\}", r"\1", cleaned)
+    cleaned = re.sub(
+        r"\[\s*(?=\\text\{)", "", cleaned
+    )
+    cleaned = re.sub(r"\]\s*(=)", r"\1", cleaned)
+
+    # Convert simple, non-nested fractions emitted by the local model.
+    cleaned = re.sub(
+        r"\\frac\{([^{}]*)\}\{([^{}]*)\}",
+        r"(\1) / (\2)",
+        cleaned,
+    )
+    replacements = {
+        r"\\times": "×",
+        r"\\cdot": "×",
+        r"\\leq": "<=",
+        r"\\geq": ">=",
+        r"\\lt": "<",
+        r"\\gt": ">",
+        r"\\%": "%",
+        r"\\_": "_",
+        r"\\{": "{",
+        r"\\}": "}",
+    }
+    for source, target in replacements.items():
+        cleaned = re.sub(source, target, cleaned)
+
+    cleaned = re.sub(r"\\\\", "\n", cleaned)
+    cleaned = re.sub(r"(?m)^\s*[-•]\s*", "", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
 
 def _post_ollama(endpoint: str, payload: dict) -> dict:
     try:
@@ -114,7 +160,7 @@ def answer(question: str) -> str:
             "options": {"temperature": 0},
         },
     )
-    text = response.get("message", {}).get("content", "").strip()
-    if not text:
+    response_text = response.get("message", {}).get("content", "").strip()
+    if not response_text:
         raise RuntimeError("Ollama returned an empty RAG answer.")
-    return text
+    return format_rag_answer(response_text)
