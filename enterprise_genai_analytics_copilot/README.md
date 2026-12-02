@@ -2,7 +2,7 @@
 
 An educational portfolio prototype that combines business analytics with local Generative AI across synthetic banking transactions, support tickets, and workforce attendance.
 
-**Project status:** working analytics dashboard verified locally; the local Ollama SQL/RAG integration is committed but must be run and validated on your machine. This is not a production system.
+**Project status:** local Windows prototype manually smoke-tested on December 2, 2026. The Streamlit dashboard, Ollama-powered SQL Copilot, and local ChromaDB/Qwen KPI RAG flow were exercised successfully. The automated test suite reported **9 passed**, and the deterministic SQL safety evaluation reported **All SQL safety checks passed**. This is a portfolio prototype, not a production system. See [the evaluation notes](docs/evaluation.md) for exactly what was checked and what remains unmeasured.
 
 ## Capabilities
 
